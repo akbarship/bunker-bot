@@ -14,6 +14,7 @@ import {
 } from "../format.js";
 import { HTML } from "./constants.js";
 import { revealKeyboard, votingKeyboard } from "./keyboards.js";
+import { pinImportantMessage } from "./pins.js";
 
 async function reactDrama(telegram, chatId, messageId, emoji) {
   try {
@@ -26,25 +27,36 @@ async function reactDrama(telegram, chatId, messageId, emoji) {
 export async function announceRound(ctx, game) {
   const endsAt = game.revealEndsAt ?? Date.now() + DEFAULT_REVEAL_MS;
   const minutes = Math.max(1, Math.round((endsAt - Date.now()) / 60_000));
-  await ctx.telegram.sendMessage(
+  const message = await ctx.telegram.sendMessage(
     game.chatId,
     [
-      `<b>Raund ${game.round}</b>`,
-      ...(game.round === 1 ? ["Tanishuv raundi — bu raundda ovoz berilmaydi."] : []),
-      "Bitta xususiyatingizni oching.",
-      `⏳ Vaqt: ${minutes} daqiqa. Ochmaganlar bunkerdan chiqariladi!`
+      `<b>🎭 Raund ${game.round}: xususiyat ochish</b>`,
+      ...(game.round === 1 ? ["🤝 Tanishuv raundi — bu raundda ovoz berilmaydi."] : []),
+      "",
+      "Bitta xususiyatingizni tanlab oching.",
+      `⏳ Vaqt: <b>${minutes} daqiqa</b>`,
+      "⚠️ Vaqtida ochmaganlar bunkerdan chiqariladi."
     ].join("\n"),
     { ...HTML, ...revealKeyboard() }
   );
+  await pinImportantMessage(ctx.telegram, game, message.message_id);
 }
 
 export async function announceVoting(ctx, game) {
   const seconds = Math.max(1, Math.ceil((game.votingEndsAt - Date.now()) / 1000));
-  await ctx.telegram.sendMessage(
+  const players = alivePlayers(game);
+  const message = await ctx.telegram.sendMessage(
     game.chatId,
-    ["<b>Ovoz berish</b>", `Kimni chiqaramiz? Taymer: ${seconds} s.`].join("\n"),
+    [
+      "<b>🗳 Ovoz berish boshlandi</b>",
+      `Kim bunkerdan chiqadi? Taymer: <b>${seconds} soniya</b>.`,
+      "",
+      "<b>🟢 O'yinda qolganlar:</b>",
+      ...players.map((player, index) => `${index + 1}. ${mention(player)}`)
+    ].join("\n"),
     { ...HTML, ...votingKeyboard(game) }
   );
+  await pinImportantMessage(ctx.telegram, game, message.message_id);
 }
 
 export async function announceCard(telegram, game, info) {
@@ -57,15 +69,16 @@ export async function announceCard(telegram, game, info) {
   } else if (info.card === "double") {
     text = `✖️2 ${mention(info.player)} «${card.label}» ishlatdi — uning ovozi ikki baravar sanaladi.`;
   }
-  await telegram.sendMessage(game.chatId, text, HTML);
+  const message = await telegram.sendMessage(game.chatId, text, HTML);
+  await pinImportantMessage(telegram, game, message.message_id);
 }
 
 export async function publishVoteResult(ctx, game, result, deps = {}) {
-  let outcome = "Durang. Bu raundda hech kim chiqarilmadi.";
+  let outcome = "🤝 Durang. Bu raundda hech kim chiqarilmadi.";
   if (result.eliminated) {
-    outcome = `${mention(result.eliminated)} bunkerni tark etadi.`;
+    outcome = `🚪 ${mention(result.eliminated)} bunkerni tark etadi.`;
   } else if (!result.tie) {
-    outcome = "Hech kim chiqarilmadi.";
+    outcome = "✅ Hech kim chiqarilmadi.";
   }
 
   const tally = game.anonymousVotes
@@ -74,7 +87,7 @@ export async function publishVoteResult(ctx, game, result, deps = {}) {
 
   const message = await ctx.telegram.sendMessage(
     game.chatId,
-    [`<b>Ovoz berish natijasi</b>`, tally, "", outcome].join("\n"),
+    [`<b>📌 Ovoz berish natijasi</b>`, "", tally, "", outcome].join("\n"),
     HTML
   );
 
@@ -121,7 +134,7 @@ async function announceWinners(ctx, game, winners, deps = {}) {
   const { gameGenerator, store } = deps;
   await ctx.telegram.sendMessage(
     game.chatId,
-    ["<b>Bunker yopildi. G'oliblar:</b>", ...winners.map((player) => `• ${mention(player)}`)].join(
+    ["<b>🏚 Bunker yopildi. G'oliblar:</b>", "", ...winners.map((player) => `🏆 ${mention(player)}`)].join(
       "\n"
     ),
     HTML
@@ -146,7 +159,7 @@ async function publishEpilogue(ctx, game, gameGenerator) {
     });
     const message = await ctx.telegram.sendMessage(
       game.chatId,
-      [`<b>Yakun</b>`, escapeHtml(epilogue)].join("\n"),
+      [`<b>🎬 Yakun</b>`, "", escapeHtml(epilogue)].join("\n"),
       HTML
     );
     await reactDrama(ctx.telegram, game.chatId, message.message_id, "🔥");

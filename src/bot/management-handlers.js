@@ -12,7 +12,7 @@ export function registerManagementHandlers({ bot, store, timers }) {
     timers.clearAll(game.chatId);
     stopGame(game, actorId);
     await store.save();
-    await ctx.reply("🛑 O'yin yakunlandi.");
+    await ctx.reply("🛑 O'yin yakunlandi.\nYangi o'yin ochish uchun /newgame yuboring.");
   });
 
   bot.command("deletegame", async (ctx) => {
@@ -27,9 +27,9 @@ export function registerManagementHandlers({ bot, store, timers }) {
 
     if (game.lobbyMessageId) {
       await ctx.telegram
-        .editMessageText(game.chatId, game.lobbyMessageId, undefined, "<b>O'yin o'chirildi</b>", HTML)
+        .editMessageText(game.chatId, game.lobbyMessageId, undefined, "<b>🗑 O'yin o'chirildi</b>", HTML)
         .catch(() => {});
     }
-    await ctx.reply("🗑 O'yin butunlay o'chirildi.");
+    await ctx.reply("🗑 O'yin butunlay o'chirildi.\nYangi o'yin: /newgame");
   });
 }

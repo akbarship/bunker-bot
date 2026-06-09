@@ -35,19 +35,26 @@ function adminKeyboard() {
   );
 }
 
+function backKeyboard() {
+  return Markup.inlineKeyboard([[Markup.button.callback("⬅️ Asosiy menyu", "admin:menu")]]);
+}
+
 function broadcastKeyboard() {
   return Markup.inlineKeyboard(
     [
       [Markup.button.callback("👥 Faqat guruhlar", "admin:send:groups")],
       [Markup.button.callback("👤 Faqat userlar", "admin:send:users")],
       [Markup.button.callback("🌐 Hammaga", "admin:send:all")],
-      [Markup.button.callback("Bekor qilish", "admin:cancel")]
+      [Markup.button.callback("⬅️ Asosiy menyu", "admin:menu")]
     ]
   );
 }
 
 function cancelKeyboard() {
-  return Markup.inlineKeyboard([[Markup.button.callback("Bekor qilish", "admin:cancel")]]);
+  return Markup.inlineKeyboard([
+    [Markup.button.callback("Bekor qilish", "admin:cancel")],
+    [Markup.button.callback("⬅️ Asosiy menyu", "admin:menu")]
+  ]);
 }
 
 async function requirePrivateAdmin(ctx, store) {
@@ -63,9 +70,23 @@ function panelText() {
   return [
     "<b>🛠 Admin panel</b>",
     "",
-    "Kerakli bo'limni tanlang:",
-    "📊 statistika, 📣 xabar yuborish yoki ➕ admin qo'shish."
+    "Kerakli bo'limni tanlang.",
+    "📊 Statistika, 📣 broadcast yoki ➕ admin qo'shish."
   ].join("\n");
+}
+
+async function deletePanelMessage(ctx) {
+  if (!ctx.callbackQuery?.message) return;
+  try {
+    await ctx.deleteMessage();
+  } catch {
+    // The message may already be gone or too old to delete.
+  }
+}
+
+async function replyPanel(ctx, text, keyboard) {
+  await deletePanelMessage(ctx);
+  await ctx.reply(text, { parse_mode: "HTML", ...keyboard });
 }
 
 function formatAdminStats(stats) {
@@ -136,23 +157,24 @@ export function registerAdminPanel(bot, store) {
     await ctx.reply(panelText(), { parse_mode: "HTML", ...adminKeyboard() });
   });
 
+  bot.action("admin:menu", async (ctx) => {
+    await requirePrivateAdmin(ctx, store);
+    sessions.delete(ctx.from.id);
+    await ctx.answerCbQuery();
+    await replyPanel(ctx, panelText(), adminKeyboard());
+  });
+
   bot.action("admin:stats", async (ctx) => {
     await requirePrivateAdmin(ctx, store);
     await ctx.answerCbQuery();
-    await ctx.reply(formatAdminStats(await store.adminStats()), {
-      parse_mode: "HTML",
-      ...adminKeyboard()
-    });
+    await replyPanel(ctx, formatAdminStats(await store.adminStats()), backKeyboard());
   });
 
   bot.action("admin:broadcast", async (ctx) => {
     await requirePrivateAdmin(ctx, store);
     sessions.set(ctx.from.id, { step: "choose_broadcast_scope" });
     await ctx.answerCbQuery();
-    await ctx.reply("<b>📣 Kimga xabar yuboramiz?</b>", {
-      parse_mode: "HTML",
-      ...broadcastKeyboard()
-    });
+    await replyPanel(ctx, "<b>📣 Broadcast manzili</b>\nKimga xabar yuboramiz?", broadcastKeyboard());
   });
 
   bot.action(/^admin:send:(groups|users|all)$/, async (ctx) => {
@@ -160,14 +182,15 @@ export function registerAdminPanel(bot, store) {
     const scope = ctx.match[1];
     sessions.set(ctx.from.id, { step: "broadcast_message", scope });
     await ctx.answerCbQuery();
-    await ctx.reply(
+    await replyPanel(
+      ctx,
       [
-        `<b>📣 Xabar yuboring</b>`,
+        `<b>📣 Xabarni yuboring</b>`,
         "",
         `Qabul qiluvchilar: <b>${SCOPES[scope]}</b>`,
-        "Matn, rasm, video yoki boshqa bitta xabar yuboring."
+        "Matn, rasm, video yoki boshqa bitta xabar yuboring. Bot uni aynan nusxalaydi."
       ].join("\n"),
-      { parse_mode: "HTML", ...cancelKeyboard() }
+      cancelKeyboard()
     );
   });
 
@@ -175,14 +198,15 @@ export function registerAdminPanel(bot, store) {
     await requirePrivateAdmin(ctx, store);
     sessions.set(ctx.from.id, { step: "add_admin" });
     await ctx.answerCbQuery();
-    await ctx.reply(
+    await replyPanel(
+      ctx,
       [
         "<b>➕ Admin qo'shish</b>",
         "",
         "Yangi admin Telegram ID sini yuboring.",
         "Masalan: <code>123456789 Ali</code>"
       ].join("\n"),
-      { parse_mode: "HTML", ...cancelKeyboard() }
+      cancelKeyboard()
     );
   });
 
@@ -190,7 +214,7 @@ export function registerAdminPanel(bot, store) {
     await requirePrivateAdmin(ctx, store);
     sessions.delete(ctx.from.id);
     await ctx.answerCbQuery("Bekor qilindi");
-    await ctx.reply(panelText(), { parse_mode: "HTML", ...adminKeyboard() });
+    await replyPanel(ctx, panelText(), adminKeyboard());
   });
 
   bot.on("message", async (ctx, next) => {
@@ -205,7 +229,7 @@ export function registerAdminPanel(bot, store) {
       const result = await copyBroadcast(ctx, store, session.scope, ctx.message);
       await ctx.reply(
         [
-          "<b>✅ Xabar yuborish tugadi</b>",
+          "<b>✅ Broadcast yakunlandi</b>",
           "",
           `🎯 Tanlangan: <b>${SCOPES[session.scope]}</b>`,
           `📬 Topildi: <b>${result.total}</b>`,
@@ -213,7 +237,7 @@ export function registerAdminPanel(bot, store) {
           `⚠️ Yetmadi: <b>${result.failed}</b>`,
           `⏱ Telegram kutishlari: <b>${result.rateLimited}</b>`
         ].join("\n"),
-        { parse_mode: "HTML", ...adminKeyboard() }
+        { parse_mode: "HTML", ...backKeyboard() }
       );
       return;
     }
@@ -243,7 +267,7 @@ export function registerAdminPanel(bot, store) {
           `🛡 ID: <code>${saved.id}</code>`,
           `👤 Ism: ${escapeHtml(saved.name)}`
         ].join("\n"),
-        { parse_mode: "HTML", ...adminKeyboard() }
+        { parse_mode: "HTML", ...backKeyboard() }
       );
       return;
     }

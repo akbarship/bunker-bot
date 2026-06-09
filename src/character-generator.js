@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { jsonrepair } from "jsonrepair";
 import { TRAIT_KEYS } from "./game.js";
+import { selectTraitDecks } from "./trait-pools.js";
 
 const MAX_TEXT_LENGTH = 110;
 
@@ -25,6 +26,17 @@ function assertUniqueTraitValues(characters, key) {
   if (new Set(values).size !== values.length) {
     throw new Error(`Barcha qahramonlarda "${key}" maydoni noyob bo'lishi kerak.`);
   }
+}
+
+function applyTraitDecks(value, traitDecks) {
+  if (!traitDecks) return value;
+  return {
+    ...value,
+    characters: value.characters.map((character, index) => ({
+      ...character,
+      ...Object.fromEntries(TRAIT_KEYS.map((key) => [key, traitDecks[key][index]]))
+    }))
+  };
 }
 
 function normalizeTraitValue(key, value) {
@@ -52,7 +64,9 @@ export function validateGeneratedGame(value, count) {
   if (fingerprints.size !== count) {
     throw new Error("Barcha qahramonlar noyob bo'lishi kerak.");
   }
-  assertUniqueTraitValues(characters, "profession");
+  for (const key of TRAIT_KEYS) {
+    assertUniqueTraitValues(characters, key);
+  }
 
   return {
     catastrophe: {
@@ -79,7 +93,10 @@ export function parseModelJson(text) {
   }
 }
 
-function generationPrompt(count) {
+function generationPrompt(count, traitDecks) {
+  const fixedTraits = Array.from({ length: count }, (_, index) =>
+    Object.fromEntries(TRAIT_KEYS.map((key) => [key, traitDecks[key][index]]))
+  );
   return [
     `${count} nafar o'yinchi uchun yangi "Bunker" o'yinini yarat.`,
     "Odatiy holatda o'yinchilar uchun barcha matnni o'zbek tilida yoz.",
@@ -95,6 +112,8 @@ function generationPrompt(count) {
     "\"biology\" maydoni: yosh + jins + salomatlik holati birga (masalan: \"34 yosh, erkak, sog'lom\" yoki \"19 yosh, ayol, astma bilan\").",
     "Har bir qahramon uchun yosh, jins va salomatlikni har xil va qiziqarli qil: yosh chaqaloqdan keksagacha, jins har xil, salomatlik turli (sog'lom, surunkali kasallik, homilador, nogironlik, ajoyib jismoniy kuch va h.k.).",
     "\"psychology\" maydoni: xarakter + fobiya birga (masalan: \"tinch va sabrli, lekin balandlikdan qo'rqadi\" yoki \"jahldor, yopiq joydan qo'rqadi\").",
+    "Quyidagi oldindan aralashtirilgan trait deck majburiy: har bir qahramon aynan shu qiymatlarni ishlatsin, ularni o'zgartirma.",
+    JSON.stringify(fixedTraits),
     "Faqat aynan shu tuzilishdagi JSON qaytar:",
     '{"catastrophe":{"name":"...","description":"..."},"bunker":"...","characters":[{"profession":"...","biology":"...","hobby":"...","baggage":"...","fact":"...","psychology":"..."}]}',
     `characters massivida aynan ${count} ta obyekt bo'lishi va har bir obyekt barcha maydonlarni o'z ichiga olishi kerak.`,
@@ -141,6 +160,7 @@ export class DeepSeekGameGenerator {
   }
 
   async #requestGame(count) {
+    const traitDecks = selectTraitDecks(count);
     const response = await this.fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -155,7 +175,7 @@ export class DeepSeekGameGenerator {
             content:
               "Sen Bunker o'yinining boshlovchisisan. Yangi va muvozanatli o'yinlar yarat, odatiy holatda o'zbek tilida yoz va faqat yaroqli JSON bilan javob ber."
           },
-          { role: "user", content: generationPrompt(count) }
+          { role: "user", content: generationPrompt(count, traitDecks) }
         ],
         response_format: { type: "json_object" },
         thinking: { type: "disabled" },
@@ -176,7 +196,7 @@ export class DeepSeekGameGenerator {
       throw new Error("DeepSeek bo'sh javob qaytardi.");
     }
     const parsed = typeof content === "string" ? parseModelJson(content) : content;
-    return validateGeneratedGame(parsed, count);
+    return validateGeneratedGame(applyTraitDecks(parsed, traitDecks), count);
   }
 
   // O'yin oxirida omon qolganlar haqida juda qisqa yakun yozadi.

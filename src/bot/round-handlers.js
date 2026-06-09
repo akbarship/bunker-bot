@@ -24,10 +24,7 @@ export function registerRoundHandlers({ bot, store, gameGenerator, timers }) {
     }
     const result = revealTrait(game, ctx.from.id, trait);
     await store.save();
-    await ctx.reply(
-      `${mention(result.player)} <b>${TRAIT_LABELS[result.trait]}</b> xususiyatini ochdi: ${escapeHtml(result.value)}`,
-      HTML
-    );
+    await ctx.reply(`${mention(result.player)} ochdi:\n${traitLine(result)}`, HTML);
     await continueAfterReveal(ctx, game, result, timers);
   });
 
@@ -37,11 +34,8 @@ export function registerRoundHandlers({ bot, store, gameGenerator, timers }) {
     if (!game) throw new GameError("Faol o'yin yo'q.", "NO_GAME");
     const result = revealTrait(game, ctx.from.id, ctx.match[1]);
     await store.save();
-    await ctx.answerCbQuery("Xususiyat ochildi");
-    await ctx.reply(
-      `${mention(result.player)} <b>${TRAIT_LABELS[result.trait]}</b> xususiyatini ochdi: ${escapeHtml(result.value)}`,
-      HTML
-    );
+    await ctx.answerCbQuery("✅ Xususiyat ochildi");
+    await ctx.reply(`${mention(result.player)} ochdi:\n${traitLine(result)}`, HTML);
     await continueAfterReveal(ctx, game, result, timers);
   });
 
@@ -69,7 +63,7 @@ export function registerRoundHandlers({ bot, store, gameGenerator, timers }) {
     const result = castVote(game, ctx.from.id, Number(ctx.match[1]));
     await store.save();
     await ctx.answerCbQuery(
-      result.abstain ? "Ovoz qabul qilindi: hech kim" : `Ovoz qabul qilindi: ${result.target.name}`
+      result.abstain ? "✅ Ovoz qabul qilindi: hech kim" : `✅ Ovoz qabul qilindi: ${result.target.name}`
     );
     if (result.complete) {
       timers.clearVotingTimer(game.chatId);
@@ -108,8 +102,8 @@ export function registerRoundHandlers({ bot, store, gameGenerator, timers }) {
     await store.save();
     await ctx.reply(
       anonymous
-        ? "Ovoz berish endi anonim."
-        : "Ovoz berish endi ochiq — kim kimga ovoz bergani ko'rinadi."
+        ? "🙈 Ovoz berish endi anonim."
+        : "👀 Ovoz berish endi ochiq — kim kimga ovoz bergani ko'rinadi."
     );
   });
 
@@ -122,8 +116,15 @@ export function registerRoundHandlers({ bot, store, gameGenerator, timers }) {
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 5) {
       throw new GameError("Muhokama taymerini 1-5 daqiqa belgilang.", "BAD_TIMER");
     }
-    await ctx.reply(`💬 <b>Muhokama: ${minutes} daqiqa</b>\nFikringizni guruhda yozing.`, HTML);
+    await ctx.reply(
+      `💬 <b>Muhokama boshlandi</b>\n⏳ Vaqt: <b>${minutes} daqiqa</b>\nFikringizni guruhda yozing.`,
+      HTML
+    );
   });
+}
+
+function traitLine(result) {
+  return `🎭 <b>${TRAIT_LABELS[result.trait]}:</b> ${escapeHtml(result.value)}`;
 }
 
 async function continueAfterReveal(ctx, game, result, timers) {

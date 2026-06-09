@@ -13,11 +13,11 @@ test("formats a compact lobby and adds joined player names", () => {
 
   assert.equal(
     formatLobby(game, 1_000),
-    "<b>Bunker · o'yinchilar: 1</b>\nQo'shilish ochiq\n1. <a href=\"tg://user?id=1\">Boshlovchi</a> (boshlovchi)"
+    "<b>🏚 Bunker · o'yinchilar: 1/20</b>\n✅ Qo'shilish ochiq\n\n1. <a href=\"tg://user?id=1\">Boshlovchi</a> 👑"
   );
 
   joinGame(game, { id: 2, name: "Yangi o'yinchi" }, 1_000);
-  assert.match(formatLobby(game, 1_000), /Bunker · o'yinchilar: 2/);
+  assert.match(formatLobby(game, 1_000), /Bunker · o'yinchilar: 2\/20/);
   assert.match(formatLobby(game, 1_000), /2\. <a href="tg:\/\/user\?id=2">Yangi o'yinchi<\/a>/);
   assert.doesNotMatch(formatLobby(game, 1_000), /Qo'shilish uchun|kamida 4/);
 

@@ -69,7 +69,7 @@ export function registerPlayerHandlers({ bot, store }) {
     const game = activeGameForUser(store, ctx.from.id);
     if (card.needsTarget) {
       await ctx.answerCbQuery();
-      await ctx.reply(`«${card.label}»: kimga ishlatasiz?`, {
+      await ctx.reply(`🎯 <b>${card.label}</b>\nKimga ishlatasiz?`, {
         ...HTML,
         ...cardTargetKeyboard(game, cardType, ctx.from.id)
       });
@@ -77,7 +77,7 @@ export function registerPlayerHandlers({ bot, store }) {
     }
     const info = playActionCard(game, ctx.from.id, cardType);
     await store.save();
-    await ctx.answerCbQuery("Karta ishlatildi");
+    await ctx.answerCbQuery("✅ Karta ishlatildi");
     await announceCard(ctx.telegram, game, info);
   });
 
@@ -87,7 +87,7 @@ export function registerPlayerHandlers({ bot, store }) {
     const game = activeGameForUser(store, ctx.from.id);
     const info = playActionCard(game, ctx.from.id, cardType, targetId);
     await store.save();
-    await ctx.answerCbQuery("Karta ishlatildi");
+    await ctx.answerCbQuery("✅ Karta ishlatildi");
     await announceCard(ctx.telegram, game, info);
   });
 

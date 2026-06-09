@@ -129,6 +129,7 @@ export function createGame({ chatId, title, host, now = Date.now() }) {
     joiningClosed: false,
     lobbyEndsAt: now + DEFAULT_JOIN_MS,
     lobbyMessageId: null,
+    pinnedMessageId: null,
     createdAt: new Date().toISOString(),
     capacity: null,
     catastrophe: null,

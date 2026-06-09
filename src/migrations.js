@@ -6,6 +6,7 @@ export function migrateGame(game, now = Date.now()) {
   game.capacity = BUNKER_CAPACITY;
   game.anonymousVotes ??= true;
   game.revealEndsAt ??= null;
+  game.pinnedMessageId ??= null;
   for (const player of game.players ?? []) {
     player.cards ??= [];
     player.immuneRound ??= 0;

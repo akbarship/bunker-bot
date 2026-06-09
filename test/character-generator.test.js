@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DeepSeekGameGenerator, validateGeneratedGame } from "../src/character-generator.js";
 import { TRAIT_KEYS } from "../src/game.js";
+import { selectTraitDecks } from "../src/trait-pools.js";
 
 function character(number) {
   return Object.fromEntries(TRAIT_KEYS.map((key) => [key, `${key}: ${number}-variant`]));
@@ -68,9 +69,32 @@ test("rejects malformed, duplicate, and empty games", () => {
     /profession/
   );
   assert.throws(
+    () =>
+      validateGeneratedGame(
+        {
+          ...generated(),
+          characters: [
+            { ...character(1), hobby: "shaxmat" },
+            { ...character(2), hobby: "shaxmat" }
+          ]
+        },
+        2
+      ),
+    /hobby/
+  );
+  assert.throws(
     () => validateGeneratedGame({ ...generated(1), bunker: "" }, 1),
     /to'ldirilishi kerak/
   );
+});
+
+test("selects unique local trait decks for every trait", () => {
+  const decks = selectTraitDecks(20, () => 0.42);
+
+  for (const key of TRAIT_KEYS) {
+    assert.equal(decks[key].length, 20);
+    assert.equal(new Set(decks[key]).size, 20);
+  }
 });
 
 test("requests a fresh game from DeepSeek with Uzbek as default", async () => {
@@ -96,6 +120,7 @@ test("requests a fresh game from DeepSeek with Uzbek as default", async () => {
   assert.equal(request.body.model, "deepseek-v4-flash");
   assert.deepEqual(request.body.response_format, { type: "json_object" });
   assert.match(request.body.messages[1].content, /Odatiy holatda.*o'zbek tilida/);
+  assert.match(request.body.messages[1].content, /trait deck majburiy/);
   assert.notEqual(request.body.messages[1].content, secondRequest.body.messages[1].content);
   assert.equal(request.options.headers.Authorization, "Bearer test-key");
   assert.equal(game.characters.length, 1);

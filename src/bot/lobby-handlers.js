@@ -17,6 +17,7 @@ import { HTML } from "./constants.js";
 import { requireGroup, requirePrivate, userFromContext } from "./context.js";
 import { joinLobbyFromPayload } from "./lobby.js";
 import { refreshLobby, refreshLobbySafely } from "./lobby-view.js";
+import { pinImportantMessage } from "./pins.js";
 
 export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBotUsername }) {
   bot.start(async (ctx) => {
@@ -42,9 +43,9 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
 
     if (games.length > 0) {
       await store.save();
-      await ctx.reply("Shaxsiy chat tayyor. Guruhga qayting.");
+      await ctx.reply("✅ Shaxsiy chat tayyor. Endi guruhga qayting.");
     } else {
-      await ctx.reply("Bunker o'ynash uchun meni guruhga qo'shing. Qoidalar: /help", {
+      await ctx.reply("🏚 Bunker o'ynash uchun meni guruhga qo'shing.\nQoidalar: /help", {
         reply_markup: {
           inline_keyboard: [
             [{ text: "➕ Guruhga qo'shish", url: `https://t.me/${getBotUsername()}?startgroup=true` }]
@@ -69,7 +70,7 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
     try {
       await ctx.telegram.sendMessage(
         game.hostId,
-        `🎲 Siz <b>${escapeHtml(ctx.chat.title)}</b> guruhidagi yangi "Bunker" o'yinining boshlovchisisiz.`,
+        `🎲 Siz <b>${escapeHtml(ctx.chat.title)}</b> guruhidagi yangi "Bunker" o'yinining boshlovchisisiz.\n\nO'yinchilar tayyor bo'lgach guruhda /begin yuboring.`,
         HTML
       );
       game.players[0].dmReady = true;
@@ -93,7 +94,7 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
     try {
       await ctx.telegram.sendMessage(
         player.id,
-        `Siz ${escapeHtml(ctx.chat.title)} guruhidagi "Bunker" o'yiniga qo'shildingiz. Guruhga qayting.`,
+        `✅ Siz <b>${escapeHtml(ctx.chat.title)}</b> guruhidagi "Bunker" o'yiniga qo'shildingiz.\nGuruhga qayting va boshlanishini kuting.`,
         HTML
       );
       player.dmReady = true;
@@ -115,7 +116,7 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
       store.delete(ctx.chat.id);
       if (game.lobbyMessageId) {
         await ctx.telegram
-          .editMessageText(game.chatId, game.lobbyMessageId, undefined, "<b>O'yin yopildi</b>", HTML)
+          .editMessageText(game.chatId, game.lobbyMessageId, undefined, "<b>🛑 O'yin yopildi</b>", HTML)
           .catch(() => {});
       }
     } else {
@@ -139,7 +140,7 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
     prepareGameStart(game, actorId);
     timers.clearLobbyTimer(game.chatId);
     await store.save();
-    await ctx.reply("🧬 Yangi falokat, bunker va noyob qahramonlar yaratilmoqda...");
+    await ctx.reply("🧬 Qahramonlar yaratilmoqda...\nFalokat, bunker va maxfiy kartalar tayyorlanmoqda.");
 
     try {
       const generated = await gameGenerator.generate(game.players.length);
@@ -151,7 +152,7 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
       timers.scheduleLobbyTimer(game);
       console.error("DeepSeek orqali o'yin yaratib bo'lmadi:", error);
       throw new GameError(
-        "Yangi o'yin yaratib bo'lmadi. /begin buyrug'ini qayta yuboring.",
+        "⚠️ Yangi o'yin yaratib bo'lmadi. /begin buyrug'ini qayta yuboring.",
         "GENERATION_FAILED"
       );
     }
@@ -168,21 +169,22 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
     }
     if (deliveryFailed.length > 0) {
       await ctx.reply(
-        `Kartalarni yuborib bo'lmadi: ${deliveryFailed.join(", ")}. Bu o'yinchilar botni ochib, /profile buyrug'idan foydalanishi mumkin.`
+        `⚠️ Kartalarni yuborib bo'lmadi: ${deliveryFailed.join(", ")}.\nBu o'yinchilar botni ochib, /profile buyrug'idan foydalanishi mumkin.`
       );
     }
-    await ctx.reply(
+    const gameInfoMessage = await ctx.reply(
       [
-        `<b>${escapeHtml(game.catastrophe.name)}</b>`,
-        escapeHtml(game.catastrophe.description),
+        `<b>☢️ ${escapeHtml(game.catastrophe.name)}</b>`,
+        `<i>${escapeHtml(game.catastrophe.description)}</i>`,
         "",
-        `<b>Bunker:</b> ${escapeHtml(game.bunker)}`,
-        `<b>Joylar:</b> ${game.capacity} / ${game.players.length}`
+        `🏚 <b>Bunker:</b> ${escapeHtml(game.bunker)}`,
+        `🚪 <b>Joylar:</b> ${game.capacity} / ${game.players.length}`
       ]
         .filter(Boolean)
         .join("\n"),
       HTML
     );
+    await pinImportantMessage(ctx.telegram, game, gameInfoMessage.message_id);
     await announceRound(ctx, game);
     timers.scheduleRevealTimer(game);
   });
@@ -202,6 +204,6 @@ export function registerLobbyHandlers({ bot, store, gameGenerator, timers, getBo
     await refreshLobby(ctx.telegram, game, getBotUsername());
     timers.scheduleLobbyTimer(game);
     const minutesLeft = Math.max(1, Math.ceil((endsAt - Date.now()) / 60_000));
-    await ctx.reply(`⏳ Qabul vaqti uzaytirildi. Taxminan ${minutesLeft} daqiqa qoldi.`);
+    await ctx.reply(`⏳ Qabul vaqti uzaytirildi.\nTaxminan <b>${minutesLeft} daqiqa</b> qoldi.`, HTML);
   });
 }

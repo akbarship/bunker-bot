@@ -48,7 +48,7 @@ export function createGameTimers({ bot, store, gameGenerator, getBotUsername }) 
     try {
       await bot.telegram.sendMessage(
         game.chatId,
-        "O'yinchilarni qabul qilish tugadi — o'yin boshlanmagani uchun bekor qilindi. Yangi o'yin: /newgame"
+        "⏳ Qabul vaqti tugadi.\nO'yin boshlanmagani uchun bekor qilindi.\n\nYangi o'yin: /newgame"
       );
     } catch (error) {
       console.error("Bekor qilish xabarini yuborib bo'lmadi:", error);
@@ -75,7 +75,9 @@ export function createGameTimers({ bot, store, gameGenerator, getBotUsername }) 
         const current = store.get(game.chatId);
         if (!current || current.state !== "voting") return;
         bot.telegram
-          .sendMessage(game.chatId, "⏳ 10 soniya qoldi! Ovozingizni bering.")
+          .sendMessage(game.chatId, "⏳ <b>10 soniya qoldi!</b>\nOvozingizni berishga ulgurib qoling.", {
+            parse_mode: "HTML"
+          })
           .catch(() => {});
       }, delay - 10_000);
       warn.unref();
