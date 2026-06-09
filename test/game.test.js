@@ -275,6 +275,23 @@ test("lets a player abstain without counting toward any target", () => {
   assert.equal(result.eliminated.id, 3);
 });
 
+test("lets a player change vote but prevents repeating the same vote", () => {
+  const game = lobby();
+  startReadyGame(game);
+  skipIntroRound(game);
+  beginVoting(game, 1);
+
+  castVote(game, 1, 2);
+  assert.throws(() => castVote(game, 1, 2), /allaqachon ovoz/);
+  castVote(game, 1, 3);
+  assert.equal(game.votes["1"], 3);
+
+  castVote(game, 2, 0);
+  assert.throws(() => castVote(game, 2, 0), /allaqachon hech kim/);
+  castVote(game, 2, 3);
+  assert.equal(game.votes["2"], 3);
+});
+
 test("eliminates nobody when everyone abstains", () => {
   const game = lobby();
   startReadyGame(game);

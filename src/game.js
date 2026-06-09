@@ -397,7 +397,11 @@ export function castVote(game, voterId, targetId) {
     throw new GameError("Hozir ovoz berish ketmayapti.", "NOT_VOTING");
   }
   const voter = requireAlivePlayer(game, voterId);
+  const previousVote = game.votes[String(voter.id)];
   if (targetId === ABSTAIN) {
+    if (previousVote === ABSTAIN) {
+      throw new GameError("Siz allaqachon hech kimga ovoz bermaslikni tanlagansiz.", "SAME_VOTE");
+    }
     game.votes[String(voter.id)] = ABSTAIN;
     return {
       voter,
@@ -409,6 +413,9 @@ export function castVote(game, voterId, targetId) {
   const target = requireAlivePlayer(game, targetId);
   if (voter.id === target.id) {
     throw new GameError("O'zingizga ovoz bera olmaysiz.", "SELF_VOTE");
+  }
+  if (previousVote === target.id) {
+    throw new GameError("Siz bu o'yinchiga allaqachon ovoz bergansiz.", "SAME_VOTE");
   }
   game.votes[String(voter.id)] = target.id;
   return {
