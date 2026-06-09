@@ -1,0 +1,22 @@
+{
+  "name": "telegram-bunker-bot",
+  "version": "1.0.0",
+  "description": "Do'stlar bilan Bunker o'ynash uchun Telegram bot",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test",
+    "check": "node --check src/index.js && node --check src/bot.js && node --check src/bot/create-bot.js && node --check src/bot/admin-panel.js && node --check src/bot/announcements.js && node --check src/bot/auth.js && node --check src/bot/constants.js && node --check src/bot/context.js && node --check src/bot/game-handlers.js && node --check src/bot/help-handlers.js && node --check src/bot/keyboards.js && node --check src/bot/lobby.js && node --check src/bot/lobby-handlers.js && node --check src/bot/lobby-view.js && node --check src/bot/management-handlers.js && node --check src/bot/player-handlers.js && node --check src/bot/round-handlers.js && node --check src/bot/timers.js && node --check src/game.js && node --check src/character-generator.js && node --check src/mongo-store.js && node --check src/migrations.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "jsonrepair": "^3.14.0",
+    "mongoose": "^9.6.3",
+    "telegraf": "^4.16.3"
+  }
+}
